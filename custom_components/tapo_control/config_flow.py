@@ -21,6 +21,8 @@ from homeassistant.helpers.selector import selector
 
 from .utils import (
     getCamData,
+    getConfiguredColdDirPath,
+    getDataPath,
     get_custom_stream_links,
     getIP,
     registerController,
@@ -1570,6 +1572,58 @@ class TapoOptionsFlowHandler(OptionsFlow):
             errors=errors,
         )
 
+    async def _async_prepare_cold_storage_change(
+        self, allConfigData: dict, submitted_cold_path: str
+    ) -> str | None:
+        """Validate cold storage path changes and stage directory migration."""
+        old_path_raw = getConfiguredColdDirPath(self.config_entry)
+        new_path_raw = submitted_cold_path or os.path.join(
+            getDataPath(), ".storage", DOMAIN, self.config_entry.entry_id
+        )
+        other_paths_raw = []
+        for entry in self.hass.config_entries.async_entries(DOMAIN):
+            if entry.entry_id == self.config_entry.entry_id:
+                continue
+            other_paths_raw.append(getConfiguredColdDirPath(entry))
+            if entry.data.get(MEDIA_SYNC_PREVIOUS_STORAGE_PATH):
+                other_paths_raw.append(entry.data[MEDIA_SYNC_PREVIOUS_STORAGE_PATH])
+
+        has_pending_move = MEDIA_SYNC_PREVIOUS_STORAGE_PATH in allConfigData
+
+        def _check_paths():
+            old_path = os.path.realpath(old_path_raw)
+            new_path = os.path.realpath(new_path_raw)
+            for other_raw in other_paths_raw:
+                other_real = os.path.realpath(other_raw)
+                try:
+                    if os.path.commonpath([other_real, new_path]) in (
+                        other_real,
+                        new_path,
+                    ):
+                        return "cold_storage_path_in_use", None
+                except ValueError:
+                    continue
+            if old_path != new_path:
+                if has_pending_move:
+                    return "cold_storage_move_pending", None
+                try:
+                    if os.path.commonpath([old_path, new_path]) in (
+                        old_path,
+                        new_path,
+                    ):
+                        return "cold_storage_path_overlap", None
+                except ValueError:
+                    pass
+                return None, old_path
+            return None, None
+
+        error_key, previous_path = await self.hass.async_add_executor_job(_check_paths)
+        if error_key:
+            return error_key
+        if previous_path is not None:
+            allConfigData[MEDIA_SYNC_PREVIOUS_STORAGE_PATH] = previous_path
+        return None
+
     async def async_step_media_sd(self, user_input=None):
         """Manage the Tapo options - Step 2: SD Card media options."""
         LOGGER.debug(
@@ -1644,8 +1698,14 @@ class TapoOptionsFlowHandler(OptionsFlow):
                     )
                     allConfigData[SD_DOWNLOAD_METHOD] = SD_DOWNLOAD_METHOD_FAST
 
-                    self._temp_media_sd_data = allConfigData
-                    return await self.async_step_media_sd_fast_options()
+                    storage_error = await self._async_prepare_cold_storage_change(
+                        allConfigData, submitted_cold_path
+                    )
+                    if storage_error:
+                        errors["base"] = storage_error
+                    else:
+                        self._temp_media_sd_data = allConfigData
+                        return await self.async_step_media_sd_fast_options()
                 except Exception as e:
                     errors["base"] = "unknown"
                     LOGGER.error(e)
@@ -1892,11 +1952,17 @@ class TapoOptionsFlowHandler(OptionsFlow):
                         MEDIA_THUMBNAIL_PRELOAD, thumbnail_preload
                     )
 
-                    self.hass.config_entries.async_update_entry(
-                        self.config_entry,
-                        data=allConfigData,
+                    storage_error = await self._async_prepare_cold_storage_change(
+                        allConfigData, submitted_cold_path
                     )
-                    return self.async_create_entry(title="", data=None)
+                    if storage_error:
+                        errors["base"] = storage_error
+                    else:
+                        self.hass.config_entries.async_update_entry(
+                            self.config_entry,
+                            data=allConfigData,
+                        )
+                        return self.async_create_entry(title="", data=None)
                 except Exception as e:
                     errors["base"] = "unknown"
                     LOGGER.error(e)

@@ -7,10 +7,10 @@
     "@JurajNyiri",
     "@natarelli22"
   ],
-  "version": "2026.11.270050",
+  "version": "2026.11.291535",
   "iot_class": "local_polling",
   "requirements": [
-    "pytapo==3.4.42",
+    "pytapo==3.4.43",
     "python-kasa[speedups]>=0.10.2",
     "pycryptodome>=3.20.0"
   ],
@@ -40,6 +40,7 @@
     }
   ],
   "loggers": [
-    "custom_components.tapo_control"
+    "custom_components.tapo_control",
+    "pytapo.media_stream.talk"
   ]
 }
