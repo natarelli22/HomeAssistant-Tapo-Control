@@ -21,6 +21,7 @@ from .const import (
     RECORDINGS_SOURCE,
     RECORDINGS_SOURCE_SD,
     RECORDINGS_SOURCE_TAPO_CARE,
+    RECORDINGS_SOURCE_DISABLED,
 )
 from .tapo.entities import TapoSwitchEntity
 from .utils import (
@@ -75,7 +76,9 @@ async def async_setup_entry(
             RECORDINGS_SOURCE,
             config_entry.data.get("media_sync_source", RECORDINGS_SOURCE_SD),
         )
-        if recordings_source != RECORDINGS_SOURCE_TAPO_CARE:
+        if recordings_source == RECORDINGS_SOURCE_DISABLED:
+            entry[ENABLE_MEDIA_SYNC] = False
+        elif recordings_source != RECORDINGS_SOURCE_TAPO_CARE:
             if ENABLE_EVENT_PREROLL_SYNC not in entry_stored_data:
                 entry_stored_data[ENABLE_EVENT_PREROLL_SYNC] = config_entry.data.get(
                     ENABLE_EVENT_PREROLL_SYNC, ENABLE_EVENT_PREROLL_SYNC_DEFAULT
@@ -96,7 +99,7 @@ async def async_setup_entry(
                     )
                 )
 
-        if (
+        if recordings_source != RECORDINGS_SOURCE_DISABLED and (
             entry["controller"].isKLAP is False
             or recordings_source == RECORDINGS_SOURCE_TAPO_CARE
         ):
@@ -122,7 +125,10 @@ async def async_setup_entry(
                 LOGGER.debug("Adding TapoEnableMediaCleanupSwitch...")
                 switches.append(tapoEnableMediaCleanupSwitch)
 
-        if recordings_source != RECORDINGS_SOURCE_TAPO_CARE:
+        if recordings_source not in (
+            RECORDINGS_SOURCE_TAPO_CARE,
+            RECORDINGS_SOURCE_DISABLED,
+        ):
             tapoEventPrerollSyncSwitch = TapoEventPrerollSyncSwitch(
                 entry,
                 hass,

@@ -50,6 +50,7 @@ from .const import (
     RECORDINGS_SOURCE,
     RECORDINGS_SOURCE_SD,
     RECORDINGS_SOURCE_TAPO_CARE,
+    RECORDINGS_SOURCE_DISABLED,
     RECORDINGS_SOURCE_OPTIONS,
     MEDIA_SYNC_PREVIOUS_STORAGE_PATH,
     MEDIA_THUMBNAIL_CACHE,
@@ -1554,7 +1555,16 @@ class TapoOptionsFlowHandler(OptionsFlow):
             self.selected_recordings_source = user_input.get(
                 RECORDINGS_SOURCE, RECORDINGS_SOURCE_SD
             )
-            if self.selected_recordings_source == RECORDINGS_SOURCE_TAPO_CARE:
+            if self.selected_recordings_source == RECORDINGS_SOURCE_DISABLED:
+                allConfigData = {**self.config_entry.data}
+                allConfigData.pop("media_sync_source", None)
+                allConfigData[RECORDINGS_SOURCE] = RECORDINGS_SOURCE_DISABLED
+                self.hass.config_entries.async_update_entry(
+                    self.config_entry,
+                    data=allConfigData,
+                )
+                return self.async_create_entry(title="", data=None)
+            elif self.selected_recordings_source == RECORDINGS_SOURCE_TAPO_CARE:
                 return await self.async_step_media_tapo_care()
             else:
                 return await self.async_step_media_sd()
@@ -1635,10 +1645,10 @@ class TapoOptionsFlowHandler(OptionsFlow):
             RECORDINGS_SOURCE,
             self.config_entry.data.get("media_sync_source", RECORDINGS_SOURCE_SD),
         )
-        # If previously on SD Card, suggest current path; if previously on Tapo Care, default to blank
+        # If previously on SD Card or Disabled, preserve configured path; if on Tapo Care, default to blank
         suggested_cold_path = (
             self.config_entry.data.get(MEDIA_SYNC_COLD_STORAGE_PATH, "")
-            if prev_source == RECORDINGS_SOURCE_SD
+            if prev_source in (RECORDINGS_SOURCE_SD, RECORDINGS_SOURCE_DISABLED)
             else ""
         )
         media_view_days_order = self.config_entry.data.get(
@@ -1876,10 +1886,10 @@ class TapoOptionsFlowHandler(OptionsFlow):
             RECORDINGS_SOURCE,
             self.config_entry.data.get("media_sync_source", RECORDINGS_SOURCE_SD),
         )
-        # If previously on Tapo Care, suggest current path; if previously on SD Card, default to blank
+        # If previously on Tapo Care or Disabled, preserve configured path; if on SD Card, default to blank
         suggested_cold_path = (
             self.config_entry.data.get(MEDIA_SYNC_COLD_STORAGE_PATH, "")
-            if prev_source == RECORDINGS_SOURCE_TAPO_CARE
+            if prev_source in (RECORDINGS_SOURCE_TAPO_CARE, RECORDINGS_SOURCE_DISABLED)
             else ""
         )
         media_view_days_order = self.config_entry.data.get(

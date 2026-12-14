@@ -61,6 +61,7 @@ from .const import (
     RECORDINGS_SOURCE,
     RECORDINGS_SOURCE_SD,
     RECORDINGS_SOURCE_TAPO_CARE,
+    RECORDINGS_SOURCE_DISABLED,
     MEDIA_VIEW_DAYS_ORDER,
     MEDIA_VIEW_RECORDINGS_ORDER,
     SD_SYNC_RECORDING_TYPES,
@@ -709,8 +710,10 @@ class TapoMediaSource(MediaSource):
             )
             is_sync_enabled = entry_data.get(ENABLE_MEDIA_SYNC, False)
 
-            # If Tapo Care is selected, only display in Tapo: Recordings if media_sync is enabled
-            if sync_source == RECORDINGS_SOURCE_TAPO_CARE and not is_sync_enabled:
+            # If Disabled, or Tapo Care without media_sync enabled, hide from Tapo: Recordings
+            if sync_source == RECORDINGS_SOURCE_DISABLED or (
+                sync_source == RECORDINGS_SOURCE_TAPO_CARE and not is_sync_enabled
+            ):
                 continue
 
             safe_key = (
@@ -733,8 +736,9 @@ class TapoMediaSource(MediaSource):
                     c_id = child.get("camData", {}).get("basic_info", {}).get("dev_id")
                     if not c_name:
                         continue
-                    if sync_source == RECORDINGS_SOURCE_TAPO_CARE and not child.get(
-                        ENABLE_MEDIA_SYNC, is_sync_enabled
+                    if sync_source == RECORDINGS_SOURCE_DISABLED or (
+                        sync_source == RECORDINGS_SOURCE_TAPO_CARE
+                        and not child.get(ENABLE_MEDIA_SYNC, is_sync_enabled)
                     ):
                         continue
                     c_safe = (
@@ -959,8 +963,9 @@ class TapoMediaSource(MediaSource):
                 if config_entry
                 else RECORDINGS_SOURCE_SD
             )
-            if sync_source == RECORDINGS_SOURCE_TAPO_CARE and not entry_data.get(
-                ENABLE_MEDIA_SYNC, False
+            if sync_source == RECORDINGS_SOURCE_DISABLED or (
+                sync_source == RECORDINGS_SOURCE_TAPO_CARE
+                and not entry_data.get(ENABLE_MEDIA_SYNC, False)
             ):
                 return self.generate_view(
                     identifier=build_identifier(query),
@@ -1069,8 +1074,9 @@ class TapoMediaSource(MediaSource):
                 RECORDINGS_SOURCE,
                 config_entry.data.get("media_sync_source", RECORDINGS_SOURCE_SD),
             )
-            if sync_source == RECORDINGS_SOURCE_TAPO_CARE and not entry_data.get(
-                ENABLE_MEDIA_SYNC, False
+            if sync_source == RECORDINGS_SOURCE_DISABLED or (
+                sync_source == RECORDINGS_SOURCE_TAPO_CARE
+                and not entry_data.get(ENABLE_MEDIA_SYNC, False)
             ):
                 return self.generate_view(
                     identifier=build_identifier(query),

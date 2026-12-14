@@ -76,6 +76,7 @@ from .const import (
     RECORDINGS_SOURCE,
     RECORDINGS_SOURCE_SD,
     RECORDINGS_SOURCE_TAPO_CARE,
+    RECORDINGS_SOURCE_DISABLED,
     FAST_CLEANUP_TIME,
     SUBDIR_EVENTS,
     SUBDIR_CONTINUOUS,
@@ -350,6 +351,38 @@ def moveMediaStorage(source, destination):
         source.rmdir()
 
 
+def _is_unmounted_autofs_path(path_str: str) -> bool:
+    """Return True if path_str sits under an autofs mount with no active backing filesystem."""
+    if not path_str:
+        return False
+    norm_path = path_str.rstrip("/") or "/"
+    try:
+        with open("/proc/mounts", "r", encoding="utf-8") as proc_mounts:
+            lines = proc_mounts.read().splitlines()
+    except OSError:
+        return False
+
+    autofs_mounts = set()
+    real_mounts = set()
+    for line in lines:
+        parts = line.split()
+        if len(parts) < 3:
+            continue
+        mp = parts[1].replace("\040", " ").rstrip("/") or "/"
+        fstype = parts[2]
+        if fstype == "autofs":
+            autofs_mounts.add(mp)
+        else:
+            real_mounts.add(mp)
+
+    for mp in autofs_mounts:
+        if mp not in real_mounts and (
+            norm_path == mp or norm_path.startswith((mp if mp == "/" else mp + "/"))
+        ):
+            return True
+    return False
+
+
 def getColdDirPathForEntry(hass: HomeAssistant, entry_id: str):
     # Fast retrieval of path without file IO
     if (
@@ -365,10 +398,44 @@ def getColdDirPathForEntry(hass: HomeAssistant, entry_id: str):
 
     coldDirPath = getConfiguredColdDirPath(entry)
 
+    sync_source = (
+        entry.data.get(
+            RECORDINGS_SOURCE,
+            entry.data.get("media_sync_source", RECORDINGS_SOURCE_SD),
+        )
+        if entry
+        else RECORDINGS_SOURCE_SD
+    )
+    if sync_source == RECORDINGS_SOURCE_DISABLED:
+        return coldDirPath.rstrip("/")
+
     if entry_id in hass.data[DOMAIN]:
-        pathlib.Path(coldDirPath + "/videos").mkdir(parents=True, exist_ok=True)
-        pathlib.Path(coldDirPath + "/thumbs").mkdir(parents=True, exist_ok=True)
-        hass.data[DOMAIN][entry_id]["mediaSyncColdDir"] = coldDirPath
+        entry_data = hass.data[DOMAIN][entry_id]
+        now_mono = time.monotonic()
+        if _is_unmounted_autofs_path(coldDirPath):
+            if entry_data.get("coldStorageUnavailableUntil", 0) <= now_mono:
+                entry_data["coldStorageUnavailableUntil"] = now_mono + 60
+                LOGGER.warning(
+                    "Cold storage path '%s' is an unmounted autofs share; skipping directory creation.",
+                    coldDirPath,
+                )
+            return coldDirPath.rstrip("/")
+
+        if entry_data.get("coldStorageUnavailableUntil", 0) > now_mono:
+            return coldDirPath.rstrip("/")
+
+        try:
+            pathlib.Path(coldDirPath + "/videos").mkdir(parents=True, exist_ok=True)
+            pathlib.Path(coldDirPath + "/thumbs").mkdir(parents=True, exist_ok=True)
+            entry_data["coldStorageUnavailableUntil"] = 0
+            entry_data["mediaSyncColdDir"] = coldDirPath
+        except OSError as err:
+            entry_data["coldStorageUnavailableUntil"] = now_mono + 60
+            LOGGER.warning(
+                "Cold storage path '%s' is currently unavailable (%s); skipping directory creation.",
+                coldDirPath,
+                err,
+            )
 
     return coldDirPath.rstrip("/")
 
@@ -1726,6 +1793,8 @@ def format_deleted_recordings_list(
 
 def cleanupTemporaryThumbnails(coldDirPath, hotDirPath, preload):
     """Expire thumbnails without downloaded videos, including their web copies."""
+    if _is_unmounted_autofs_path(str(coldDirPath)):
+        return
     cold = pathlib.Path(coldDirPath)
     hot = pathlib.Path(hotDirPath) / "thumbs"
     now = time.time()
@@ -1737,12 +1806,28 @@ def cleanupTemporaryThumbnails(coldDirPath, hotDirPath, preload):
         videos = set(os.listdir(cold / "videos"))
     except FileNotFoundError:
         videos = set()
-    for thumbnail in (cold / "thumbs").glob("*.jpg"):
+    except OSError as err:
+        LOGGER.warning(
+            "Cold storage path '%s' is currently unavailable (%s); skipping thumbnail cleanup.",
+            coldDirPath,
+            err,
+        )
+        return
+    try:
+        thumbs_iter = list((cold / "thumbs").glob("*.jpg"))
+    except OSError as err:
+        LOGGER.warning(
+            "Cold storage path '%s' is currently unavailable (%s); skipping thumbnail cleanup.",
+            coldDirPath,
+            err,
+        )
+        return
+    for thumbnail in thumbs_iter:
         video = thumbnail.stem + ".mp4"
         # A video missing from the listing may have been written since
-        if video in videos or (cold / "videos" / video).exists():
-            continue
         try:
+            if video in videos or (cold / "videos" / video).exists():
+                continue
             if preload and now - thumbnail.stat().st_mtime < THUMBNAIL_CACHE_SECONDS:
                 continue
             parts = thumbnail.stem.rsplit("-", 2)
@@ -1758,6 +1843,13 @@ def cleanupTemporaryThumbnails(coldDirPath, hotDirPath, preload):
         except FileNotFoundError:
             # Another media cleanup may have removed the file already.
             continue
+        except OSError as err:
+            LOGGER.warning(
+                "Cold storage path '%s' became unavailable (%s); aborting thumbnail cleanup.",
+                coldDirPath,
+                err,
+            )
+            return
     if expired:
         for cached in hot.glob("*.jpg"):
             if cached.name[:32] in expiredHashes:
@@ -1767,9 +1859,17 @@ def cleanupTemporaryThumbnails(coldDirPath, hotDirPath, preload):
 
 
 async def cleanupThumbnailCache(hass, entry, now=None):
+    sync_source = entry.data.get(
+        RECORDINGS_SOURCE,
+        entry.data.get("media_sync_source", RECORDINGS_SOURCE_SD),
+    )
+    if sync_source == RECORDINGS_SOURCE_DISABLED:
+        return
     if entry.data.get(MEDIA_THUMBNAIL_CACHE, False):
         return
     cold = await hass.async_add_executor_job(getColdDirPathForEntry, hass, entry.entry_id)
+    if _is_unmounted_autofs_path(cold):
+        return
     hot = await hass.async_add_executor_job(getHotDirPathForEntry, hass, entry.entry_id)
     await hass.async_add_executor_job(
         cleanupTemporaryThumbnails,
@@ -1816,6 +1916,9 @@ async def mediaCleanup(hass, entry, deviceData):
         RECORDINGS_SOURCE,
         entry.data.get("media_sync_source", RECORDINGS_SOURCE_SD),
     )
+    if sync_source == RECORDINGS_SOURCE_DISABLED:
+        deviceData["runningMediaSync"] = False
+        return
     is_tapo_care = sync_source == RECORDINGS_SOURCE_TAPO_CARE
 
     def _update_sync_sensor():
@@ -4580,6 +4683,11 @@ async def scheduleAll(hass, device, entry, mediaSync):
         RECORDINGS_SOURCE,
         entry.data.get("media_sync_source", RECORDINGS_SOURCE_SD),
     )
+    if sync_source == RECORDINGS_SOURCE_DISABLED:
+        device["mediaSyncScheduled"] = False
+        device["mediaSyncAvailable"] = False
+        device["mediaCleanupAvailable"] = False
+        return
     if sync_source == RECORDINGS_SOURCE_TAPO_CARE:
         device["initialMediaScanDone"] = True
         device["mediaSyncAvailable"] = True

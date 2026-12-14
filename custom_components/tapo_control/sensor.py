@@ -30,6 +30,7 @@ from .const import (
     RECORDINGS_SOURCE,
     RECORDINGS_SOURCE_SD,
     RECORDINGS_SOURCE_TAPO_CARE,
+    RECORDINGS_SOURCE_DISABLED,
     ENABLE_EVENT_PREROLL_SYNC,
     ENABLE_EVENT_PREROLL_SYNC_DEFAULT,
     SD_CHECK_GO2RTC_SESSION,
@@ -385,6 +386,16 @@ class TapoSyncSensor(TapoSensorEntity):
         LOGGER.debug("Enable Media Sync: %s", enable_media_sync)
         LOGGER.debug("Running media sync: %s", runningMediaSync)
         LOGGER.debug("Sync Source: %s", sync_source)
+
+        if sync_source == RECORDINGS_SOURCE_DISABLED:
+            self._attr_native_value = "Disabled"
+            self._attr_icon = "mdi:sync-off"
+            self._attr_extra_state_attributes = {
+                "storage_mode": RECORDINGS_SOURCE_DISABLED,
+                "sync_enabled": False,
+                "cleanup_enabled": False,
+            }
+            return
 
         if sync_source == RECORDINGS_SOURCE_TAPO_CARE:
             cold_storage_path = self._config_entry.data.get(MEDIA_SYNC_COLD_STORAGE_PATH)

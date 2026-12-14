@@ -59,6 +59,7 @@ from .const import (
     RECORDINGS_SOURCE,
     RECORDINGS_SOURCE_SD,
     RECORDINGS_SOURCE_TAPO_CARE,
+    RECORDINGS_SOURCE_DISABLED,
     MEDIA_SYNC_PREVIOUS_STORAGE_PATH,
     MEDIA_THUMBNAIL_CACHE,
     MEDIA_THUMBNAIL_PRELOAD,
@@ -1421,6 +1422,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry):
                 entry.data.get("media_sync_source", RECORDINGS_SOURCE_SD),
             )
 
+            if sync_source == RECORDINGS_SOURCE_DISABLED:
+                device["runningMediaSync"] = False
+                return
+
             if sync_source == RECORDINGS_SOURCE_TAPO_CARE:
                 if device.get("runningMediaSync", False):
                     LOGGER.debug(
@@ -1730,12 +1735,17 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry):
         # Start scanning without waiting for HA startup and the next polling update.
         device = hass.data[DOMAIN][entry.entry_id]
         entry.async_on_unload(device["update_listener"])
-        await cleanupThumbnailCache(hass, entry)
-        entry.async_on_unload(
-            async_track_time_interval(
-                hass, partial(cleanupThumbnailCache, hass, entry), timedelta(seconds=60)
-            )
+        entry_sync_source = entry.data.get(
+            RECORDINGS_SOURCE,
+            entry.data.get("media_sync_source", RECORDINGS_SOURCE_SD),
         )
+        if entry_sync_source != RECORDINGS_SOURCE_DISABLED:
+            await cleanupThumbnailCache(hass, entry)
+            entry.async_on_unload(
+                async_track_time_interval(
+                    hass, partial(cleanupThumbnailCache, hass, entry), timedelta(seconds=60)
+                )
+            )
         for scanDevice in [device, *device["childDevices"]]:
             entry.async_create_background_task(
                 hass,
