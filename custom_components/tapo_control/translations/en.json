@@ -14,6 +14,13 @@
         "native_webrtc": "Native WebRTC (experimental)",
         "mjpeg": "MJPEG (video only)"
       }
+    },
+    "onvif_transport": {
+      "options": {
+        "auto": "Auto",
+        "webhooks": "Webhooks",
+        "pullpoint": "PullPoint"
+      }
     }
   },
   "config": {
@@ -83,11 +90,13 @@
           "custom_stream6": "Custom stream link (Telephoto HD)",
           "custom_stream7": "Custom stream link (Telephoto SD)",
           "rtsp_transport": "RTSP transport mechanism",
-          "live_view_mode": "Live view mode"
+          "live_view_mode": "Live view mode",
+          "onvif_transport": "ONVIF event transport"
         },
         "description": "Almost there!\nJust some final options...",
         "data_description": {
-          "live_view_mode": "**Home Assistant (automatic)** is the default. Home Assistant chooses HLS or an available WebRTC provider such as go2rtc.\n\n**Native WebRTC (experimental)** uses the integration’s own player and supports two-way audio on compatible cameras. It may use more CPU.\n\n**MJPEG (video only)** streams JPEG frames for live view. Choose another mode for audio or Home Assistant recording."
+          "live_view_mode": "**Home Assistant (automatic)** is the default. Home Assistant chooses HLS or an available WebRTC provider such as go2rtc.\n\n**Native WebRTC (experimental)** uses the integration’s own player and supports two-way audio on compatible cameras. It may use more CPU.\n\n**MJPEG (video only)** streams JPEG frames for live view. Choose another mode for audio or Home Assistant recording.",
+          "onvif_transport": "Auto uses webhooks when the camera can reach Home Assistant over HTTP, with PullPoint as fallback."
         }
       }
     },
@@ -133,9 +142,19 @@
       "media": {
         "title": "Recordings Source",
         "data": {
-          "recordings_source": "Recordings source in Media Browser"
+          "recordings_source": "Recordings source in Media Browser",
+          "media_view_days_order": "Order of days in Media Browser",
+          "media_view_recordings_order": "Order of recordings in Media Browser",
+          "media_sync_hours": "Number of hours to keep synchronized",
+          "media_sync_cold_storage_path": "Cold storage path",
+          "media_thumbnail_cache": "Cache thumbnails",
+          "media_thumbnail_preload": "Preload thumbnails"
         },
-        "description": "Select the recordings source to configure for Media Browser"
+        "description": "Select the recordings source to configure for Media Browser",
+        "data_description": {
+          "media_thumbnail_cache": "Keep thumbnails for recordings whose videos have not been downloaded. When off, these thumbnails expire after about 5 minutes.",
+          "media_thumbnail_preload": "Fetch thumbnails during startup scans only when caching is also enabled. With caching off, fetch only while browsing. When preloading is off, fetch only while browsing if caching is enabled. Turn both options off to show thumbnails only for downloaded videos."
+        }
       },
       "media_sd": {
         "title": "Media Synchronization (SD Card)",
@@ -219,12 +238,14 @@
           "custom_stream7": "Custom stream link (Telephoto SD)",
           "rtsp_transport": "RTSP transport mechanism",
           "direct_stream_arguments": "Direct stream FFmpeg parameters",
-          "live_view_mode": "Live view mode"
+          "live_view_mode": "Live view mode",
+          "onvif_transport": "ONVIF event transport"
         },
         "description": "Modify settings of your Tapo Camera.",
         "data_description": {
           "direct_stream_arguments": "Advanced overrides for direct streams and snapshots. An empty mapping restores defaults. Set -vsync to null to omit it. Supported: -loglevel, -probesize, -analyzeduration, -frames:v, -map-video, -vsync, -c:v, -f. Applies when a new stream starts; reload the integration to stop existing streams. Native camera snapshots are unaffected.",
-          "live_view_mode": "**Home Assistant (automatic)** is the default. Home Assistant chooses HLS or an available WebRTC provider such as go2rtc.\n\n**Native WebRTC (experimental)** uses the integration’s own player and supports two-way audio on compatible cameras. It may use more CPU.\n\n**MJPEG (video only)** streams JPEG frames for live view. Choose another mode for audio or Home Assistant recording."
+          "live_view_mode": "**Home Assistant (automatic)** is the default. Home Assistant chooses HLS or an available WebRTC provider such as go2rtc.\n\n**Native WebRTC (experimental)** uses the integration’s own player and supports two-way audio on compatible cameras. It may use more CPU.\n\n**MJPEG (video only)** streams JPEG frames for live view. Choose another mode for audio or Home Assistant recording.",
+          "onvif_transport": "Auto uses webhooks when the camera can reach Home Assistant over HTTP, with PullPoint as fallback."
         }
       }
     },
@@ -312,6 +333,53 @@
       },
       "speaker": {
         "name": "Speaker"
+      }
+    },
+    "binary_sensor": {
+      "onvif_connection": {
+        "name": "ONVIF connection",
+        "state_attributes": {
+          "connection_status": {
+            "name": "Connection status",
+            "state": {
+              "connecting": "Connecting",
+              "awaiting_response": "Awaiting camera response",
+              "connected": "Connected",
+              "disconnected": "Disconnected"
+            }
+          },
+          "transport_mode": {
+            "name": "Transport mode",
+            "state": {
+              "auto": "Auto",
+              "webhooks": "Webhooks",
+              "pullpoint": "PullPoint"
+            }
+          },
+          "webhook_url_error": {
+            "name": "Webhook URL issue",
+            "state": {
+              "webhook_url_unavailable": "Home Assistant has no webhook URL",
+              "webhook_requires_http": "Webhooks require an HTTP URL",
+              "webhook_url_not_reachable_from_camera": "The webhook URL points to a local-only address"
+            }
+          },
+          "advertised_topics": {
+            "name": "Advertised ONVIF topics"
+          },
+          "fixed_topic_set": {
+            "name": "Fixed topic set"
+          },
+          "event_properties_error": {
+            "name": "Event properties error"
+          },
+          "event_capabilities": {
+            "name": "ONVIF event capabilities"
+          },
+          "onvif_device_info": {
+            "name": "ONVIF device information"
+          }
+        }
       }
     }
   }

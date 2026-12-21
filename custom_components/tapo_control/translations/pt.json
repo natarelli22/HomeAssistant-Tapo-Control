@@ -88,7 +88,11 @@
           "show_on_map": "Mostrar câmara no mapa",
           "cloud_password": "Palavra-passe de cloud (opcional)",
           "direct_stream_arguments": "Parâmetros FFmpeg dos fluxos diretos",
-          "live_view_mode": "Modo de visualização em direto"
+          "live_view_mode": "Modo de visualização em direto",
+          "enable_sound_detection": "Ativar deteção de limite de som (requer reinício)",
+          "sound_detection_peak": "[Deteção de som] Pico em dB. 0 é muito alto e -100 é baixo.",
+          "sound_detection_duration": "[Deteção de som] Quanto tempo o ruído necessita de estar acima do pico para ativar o estado.",
+          "sound_detection_reset": "[Deteção de som] Tempo para repor o estado depois de não haver ruído acima do pico."
         },
         "description": "Modificar definições da sua câmara Tapo.",
         "data_description": {
@@ -99,9 +103,16 @@
       "media": {
         "title": "Origem das Gravações",
         "data": {
-          "recordings_source": "Origem das gravações no Navegador de Mídia"
+          "recordings_source": "Origem das gravações no Navegador de Mídia",
+          "media_thumbnail_cache": "Guardar miniaturas em cache",
+          "media_thumbnail_preload": "Pré-carregar miniaturas",
+          "media_sync_cold_storage_path": "Caminho de armazenamento permanente"
         },
-        "description": "Selecione a origem das gravações a configurar para o Navegador de Mídia"
+        "description": "Selecione a origem das gravações a configurar para o Navegador de Mídia",
+        "data_description": {
+          "media_thumbnail_cache": "Guardar miniaturas dos vídeos ainda não transferidos. Se desativado, estas miniaturas são eliminadas após cerca de 5 minutos.",
+          "media_thumbnail_preload": "Obter miniaturas no arranque apenas se a cache também estiver ativa. Sem cache, obter apenas durante a navegação. Se o pré-carregamento estiver desativado, obter apenas durante a navegação se a cache estiver ativa. Desative ambas as opções para mostrar miniaturas apenas dos vídeos transferidos."
+        }
       },
       "media_sd": {
         "title": "Sincronização de Multimédia (Cartão SD)",
@@ -194,6 +205,11 @@
       },
       "speaker": {
         "name": "Altifalante"
+      }
+    },
+    "binary_sensor": {
+      "onvif_connection": {
+        "name": "Ligação ONVIF"
       }
     }
   }

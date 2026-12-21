@@ -1,13 +1,6 @@
 name: 'Sync Upstream & Release for HACS'
 
 on:
-  push:
-    branches:
-      - main
-    paths-ignore:
-      - 'docs/**'
-      - '*.md'
-      - '.gitignore'
   workflow_dispatch:
     inputs:
       force_release:

@@ -32,7 +32,10 @@
           "sound_detection_reset": "[Detecção de som] O tempo para redefinir o estado depois que nenhum novo ruído ultrapassar o pico.",
           "live_view_mode": "Modo de visualização ao vivo"
         },
-        "description": "Quase lá!\nSó mais algumas opções..."
+        "description": "Quase lá!\nSó mais algumas opções...",
+        "data_description": {
+          "live_view_mode": "**Home Assistant (automático)** é o modo padrão. O Home Assistant escolhe HLS ou um provedor WebRTC disponível, como o go2rtc.\n\n**WebRTC nativo (experimental)** usa o player da integração e oferece áudio bidirecional em câmeras compatíveis. Pode aumentar o uso da CPU.\n\n**MJPEG (somente vídeo)** transmite imagens JPEG para visualização ao vivo. Escolha outro modo para ouvir áudio ou gravar pelo Home Assistant."
+        }
       }
     },
     "error": {
@@ -69,7 +72,11 @@
           "cloud_password": "Senha cloud (Opcional)",
           "direct_stream_arguments": "Parâmetros FFmpeg dos fluxos diretos",
           "go2rtc_api_url": "URL da API go2rtc para reprodução WebRTC nativa",
-          "live_view_mode": "Modo de visualização ao vivo"
+          "live_view_mode": "Modo de visualização ao vivo",
+          "enable_sound_detection": "Ativar detecção de limite de som (requer reinicialização)",
+          "sound_detection_peak": "[Detecção de som] Pico em dB. 0 é muito alto e -100 é baixo.",
+          "sound_detection_duration": "[Detecção de som] Quanto tempo o ruído precisa estar acima do pico para acionar o estado.",
+          "sound_detection_reset": "[Detecção de som] O tempo para redefinir o estado depois que nenhum novo ruído ultrapassar o pico."
         },
         "description": "Modificar configurações da sua Tapo câmera.\n\nUsar stream do Home Assistant:\nSim - Maior delay de reprodução, menor uso de CPU, permite controle de reprodução\nNão - delay de reprodução muito curto, maior uso de CPU, sem controle de reprodução",
         "data_description": {
@@ -80,9 +87,16 @@
       "media": {
         "title": "Origem das Gravações",
         "data": {
-          "recordings_source": "Origem das gravações no Navegador de Mídia"
+          "recordings_source": "Origem das gravações no Navegador de Mídia",
+          "media_thumbnail_cache": "Armazenar miniaturas em cache",
+          "media_thumbnail_preload": "Pré-carregar miniaturas",
+          "media_sync_cold_storage_path": "Caminho de armazenamento permanente"
         },
-        "description": "Selecione a origem das gravações a ser configurada para o Navegador de Mídia"
+        "description": "Selecione a origem das gravações a ser configurada para o Navegador de Mídia",
+        "data_description": {
+          "media_thumbnail_cache": "Manter miniaturas dos vídeos ainda não baixados. Quando desativado, essas miniaturas são excluídas após cerca de 5 minutos.",
+          "media_thumbnail_preload": "Buscar miniaturas na inicialização apenas se o cache também estiver ativo. Sem cache, buscar apenas durante a navegação. Se o pré-carregamento estiver desativado, buscar apenas durante a navegação se o cache estiver ativo. Desative ambas as opções para mostrar miniaturas apenas dos vídeos baixados."
+        }
       },
       "media_sd": {
         "title": "Sincronização de Mídia (Cartão SD)",
@@ -150,6 +164,11 @@
       "cold_storage_path_overlap": "Os caminhos antigo e novo não podem estar contidos um no outro.",
       "cold_storage_move_pending": "Há uma mudança de armazenamento pendente. Resolva o erro nos registros da integração e recarregue antes de alterar o caminho novamente.",
       "invalid_go2rtc_api_url": "Insira uma URL HTTP ou HTTPS válida da API do go2rtc."
+    },
+    "time_sync_options": {
+      "data": {
+        "enable_time_sync": "Sincronizar Hora Automaticamente"
+      }
     }
   },
   "entity": {
@@ -175,6 +194,11 @@
       },
       "speaker": {
         "name": "Alto-falante"
+      }
+    },
+    "binary_sensor": {
+      "onvif_connection": {
+        "name": "Conexão ONVIF"
       }
     }
   },

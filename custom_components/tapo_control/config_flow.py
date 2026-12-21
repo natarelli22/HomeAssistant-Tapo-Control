@@ -38,7 +38,10 @@ from .const import (
     CONTROL_PORT,
     ENABLE_MOTION_SENSOR,
     ENABLE_SOUND_DETECTION,
-    ENABLE_WEBHOOKS,
+    CONF_ONVIF_TRANSPORT,
+    ONVIF_TRANSPORT_AUTO,
+    ONVIF_TRANSPORT_WEBHOOKS,
+    ONVIF_TRANSPORT_PULLPOINT,
     IS_KLAP_DEVICE,
     LOGGER,
     CLOUD_PASSWORD,
@@ -115,13 +118,26 @@ LIVE_VIEW_MODE_SELECTOR = selector(
         }
     }
 )
+ONVIF_TRANSPORT_SELECTOR = selector(
+    {
+        "select": {
+            "options": [
+                ONVIF_TRANSPORT_AUTO,
+                ONVIF_TRANSPORT_WEBHOOKS,
+                ONVIF_TRANSPORT_PULLPOINT,
+            ],
+            "mode": "dropdown",
+            "translation_key": CONF_ONVIF_TRANSPORT,
+        }
+    }
+)
 
 
 @HANDLERS.register(DOMAIN)
 class FlowHandler(ConfigFlow):
     """Handle a config flow."""
 
-    VERSION = 26
+    VERSION = 29
 
     def __init__(self):
         self.tapoHasStream6 = False
@@ -469,7 +485,7 @@ class FlowHandler(ConfigFlow):
         """Enter and process final options"""
         errors = {}
         enable_motion_sensor = True
-        enable_webhooks = True
+        onvif_transport = ONVIF_TRANSPORT_AUTO
         enable_time_sync = False
         enable_sound_detection = False
         sound_detection_peak = -30
@@ -486,10 +502,7 @@ class FlowHandler(ConfigFlow):
                 enable_motion_sensor = user_input[ENABLE_MOTION_SENSOR]
             else:
                 enable_motion_sensor = False
-            if ENABLE_WEBHOOKS in user_input:
-                enable_webhooks = user_input[ENABLE_WEBHOOKS]
-            else:
-                enable_webhooks = False
+            onvif_transport = user_input.get(CONF_ONVIF_TRANSPORT, onvif_transport)
             if ENABLE_TIME_SYNC in user_input:
                 enable_time_sync = user_input[ENABLE_TIME_SYNC]
             else:
@@ -568,7 +581,7 @@ class FlowHandler(ConfigFlow):
                         MEDIA_SYNC_HOURS: "",
                         MEDIA_SYNC_COLD_STORAGE_PATH: "",
                         ENABLE_MOTION_SENSOR: False,
-                        ENABLE_WEBHOOKS: False,
+                        CONF_ONVIF_TRANSPORT: ONVIF_TRANSPORT_AUTO,
                         ENABLE_TIME_SYNC: False,
                         CONF_IP_ADDRESS: host,
                         REPORTED_IP_ADDRESS: reported_ip_address,
@@ -605,7 +618,7 @@ class FlowHandler(ConfigFlow):
                         MEDIA_SYNC_HOURS: "",
                         MEDIA_SYNC_COLD_STORAGE_PATH: "",
                         ENABLE_MOTION_SENSOR: enable_motion_sensor,
-                        ENABLE_WEBHOOKS: enable_webhooks,
+                        CONF_ONVIF_TRANSPORT: onvif_transport,
                         ENABLE_TIME_SYNC: enable_time_sync,
                         CONF_IP_ADDRESS: host,
                         CONTROL_PORT: controlPort,
@@ -647,10 +660,9 @@ class FlowHandler(ConfigFlow):
                         ENABLE_MOTION_SENSOR,
                         description={"suggested_value": enable_motion_sensor},
                     ): bool,
-                    vol.Optional(
-                        ENABLE_WEBHOOKS,
-                        description={"suggested_value": enable_webhooks},
-                    ): bool,
+                    vol.Required(
+                        CONF_ONVIF_TRANSPORT, default=onvif_transport
+                    ): ONVIF_TRANSPORT_SELECTOR,
                     vol.Optional(
                         ENABLE_TIME_SYNC,
                         description={"suggested_value": enable_time_sync},
@@ -843,7 +855,7 @@ class FlowHandler(ConfigFlow):
                         MEDIA_SYNC_HOURS: "",
                         MEDIA_SYNC_COLD_STORAGE_PATH: "",
                         ENABLE_MOTION_SENSOR: False,
-                        ENABLE_WEBHOOKS: False,
+                        CONF_ONVIF_TRANSPORT: ONVIF_TRANSPORT_AUTO,
                         ENABLE_TIME_SYNC: False,
                         CONF_IP_ADDRESS: host,
                         REPORTED_IP_ADDRESS: reported_ip_address,
@@ -2032,7 +2044,9 @@ class TapoOptionsFlowHandler(OptionsFlow):
         password = self.config_entry.data[CONF_PASSWORD]
         cloud_password = self.config_entry.data[CLOUD_PASSWORD]
         enable_motion_sensor = self.config_entry.data[ENABLE_MOTION_SENSOR]
-        enable_webhooks = self.config_entry.data[ENABLE_WEBHOOKS]
+        onvif_transport = self.config_entry.data.get(
+            CONF_ONVIF_TRANSPORT, ONVIF_TRANSPORT_AUTO
+        )
         show_on_map = self.config_entry.data.get(CONF_SHOW_ON_MAP, True)
         previous_live_view_mode = self.config_entry.data.get(
             CONF_LIVE_VIEW_MODE, LIVE_VIEW_HOME_ASSISTANT
@@ -2160,10 +2174,7 @@ class TapoOptionsFlowHandler(OptionsFlow):
                 else:
                     enable_motion_sensor = False
 
-                if ENABLE_WEBHOOKS in user_input:
-                    enable_webhooks = user_input[ENABLE_WEBHOOKS]
-                else:
-                    enable_webhooks = False
+                onvif_transport = user_input.get(CONF_ONVIF_TRANSPORT, onvif_transport)
 
                 custom_stream_links = {
                     key: user_input.get(key, "").strip()
@@ -2260,7 +2271,7 @@ class TapoOptionsFlowHandler(OptionsFlow):
 
                 ipChanged = self.config_entry.data[CONF_IP_ADDRESS] != ip_address
 
-                reported_ip_address = False
+                reported_ip_address = self.config_entry.data.get(REPORTED_IP_ADDRESS)
 
                 if ipChanged:
                     if tapoController is None:
@@ -2316,17 +2327,6 @@ class TapoOptionsFlowHandler(OptionsFlow):
                         ip_address,
                     )
 
-                rtspEnablementChanged = (
-                    len(self.config_entry.data[CONF_PASSWORD]) == 0
-                    and len(self.config_entry.data[CONF_USERNAME]) == 0
-                    and len(password) > 0
-                    and len(username) > 0
-                ) or (
-                    len(self.config_entry.data[CONF_PASSWORD]) > 0
-                    and len(self.config_entry.data[CONF_USERNAME]) > 0
-                    and len(password) == 0
-                    and len(username) == 0
-                )
                 if (len(password) == 0 or len(username) == 0) and (
                     enable_motion_sensor or enable_time_sync
                 ):
@@ -2347,7 +2347,7 @@ class TapoOptionsFlowHandler(OptionsFlow):
                 allConfigData[CONF_LIVE_VIEW_MODE] = live_view_mode
                 allConfigData[CONF_GO2RTC_API_URL] = go2rtc_api_url
                 allConfigData[ENABLE_MOTION_SENSOR] = enable_motion_sensor
-                allConfigData[ENABLE_WEBHOOKS] = enable_webhooks
+                allConfigData[CONF_ONVIF_TRANSPORT] = onvif_transport
                 allConfigData[CONF_IP_ADDRESS] = ip_address
                 allConfigData[CONF_USERNAME] = username
                 allConfigData[CONF_PASSWORD] = password
@@ -2359,15 +2359,17 @@ class TapoOptionsFlowHandler(OptionsFlow):
                 allConfigData[CONF_DIRECT_STREAM_ARGUMENTS] = direct_stream_arguments
                 allConfigData[CONF_RTSP_TRANSPORT] = rtsp_transport
                 allConfigData[CONTROL_PORT] = controlPort
-                motionSensorChanged = (
-                    self.config_entry.data.get(ENABLE_MOTION_SENSOR)
-                    != enable_motion_sensor
+                onvif_config_changed = any(
+                    allConfigData.get(key) != self.config_entry.data.get(key)
+                    for key in (
+                        CONTROL_PORT,
+                        CONF_USERNAME,
+                        CONF_PASSWORD,
+                        ENABLE_MOTION_SENSOR,
+                        ENABLE_TIME_SYNC,
+                        CONF_ONVIF_TRANSPORT,
+                    )
                 )
-                authChanged = (
-                    self.config_entry.data.get(CONF_USERNAME) != username
-                    or self.config_entry.data.get(CONF_PASSWORD) != password
-                )
-
                 self.hass.config_entries.async_update_entry(
                     self.config_entry,
                     data=allConfigData,
@@ -2383,15 +2385,11 @@ class TapoOptionsFlowHandler(OptionsFlow):
                 ):
                     return self.async_create_entry(title="", data=None)
 
-                if (
-                    ipChanged
-                    or rtspEnablementChanged
-                    or motionSensorChanged
-                    or authChanged
-                    or (live_view_mode != previous_live_view_mode)
+                if ipChanged or onvif_config_changed or (
+                    live_view_mode != previous_live_view_mode
                 ):
                     LOGGER.debug(
-                        "[%s] IP, Auth, live view mode or Motion Sensor Changed, reloading entry...",
+                        "[%s] Address, ONVIF settings or live view mode changed, reloading entry...",
                         ip_address,
                     )
                     await self.hass.config_entries.async_reload(
@@ -2449,10 +2447,9 @@ class TapoOptionsFlowHandler(OptionsFlow):
                         ENABLE_MOTION_SENSOR,
                         description={"suggested_value": enable_motion_sensor},
                     ): bool,
-                    vol.Optional(
-                        ENABLE_WEBHOOKS,
-                        description={"suggested_value": enable_webhooks},
-                    ): bool,
+                    vol.Required(
+                        CONF_ONVIF_TRANSPORT, default=onvif_transport
+                    ): ONVIF_TRANSPORT_SELECTOR,
                     vol.Optional(CONF_SHOW_ON_MAP, default=show_on_map): bool,
                     vol.Optional(
                         CONF_LIVE_VIEW_MODE, default=live_view_mode
